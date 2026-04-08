@@ -2,7 +2,7 @@ import pandas as pd
 import urllib.parse as parse
 import sys
 
-goes_satellite = 19
+goes_satellite = 16
 
 # Datasets/variables
 datasets = {
@@ -26,7 +26,7 @@ def get_data(dataset_id, tstart, tend=None):
     
     Returns: DataFrame
     '''
-    baseurl = f"https://lasp.colorado.edu/space-weather-portal/latis/{dataset_id}.csv?"
+    baseurl = f"https://lasp.colorado.edu/space-weather-portal/latis/{datasets[dataset_id]}.csv?"
 
     tstart_enc = parse.quote(tstart)
     
