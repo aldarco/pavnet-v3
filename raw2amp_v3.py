@@ -7,8 +7,13 @@ from pathlib import Path
 try:
     import vlfcode.process_file as processfile
     import vlfcode.utils as utils
+<<<<<<< HEAD
 except ModuleNotFoundError:
     from vlfcode import  process_file as processfile
+=======
+except (ImportError, ModuleNotFound):
+    from vlfcode import process_file as processfile
+>>>>>>> origin
     from vlfcode import utils
 
 import argparse

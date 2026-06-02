@@ -13,7 +13,7 @@ datasets = {
 }
 # TODO: define satellite number to download from
 # sat_nbr
-def get_data(dataset_id, tstart, tend=None):
+def get_data(dataset_id, tstart, tend=None, base=None):
     '''
     dataset_id : dataset of variable
     tstart, tend: interval times in format "YYYY-MM-DDTHH:mm:SS". tend can be None to grab the latests
@@ -26,7 +26,7 @@ def get_data(dataset_id, tstart, tend=None):
     
     Returns: DataFrame
     '''
-    baseurl = f"https://lasp.colorado.edu/space-weather-portal/latis/{dataset_id}.csv?"
+    baseurl = f"https://lasp.colorado.edu/space-weather-portal/latis/{dataset_id}.csv?" if not base else base
 
     tstart_enc = parse.quote(tstart)
     
@@ -44,7 +44,7 @@ def get_data(dataset_id, tstart, tend=None):
         df = pd.read_csv(full_url, storage_options={'User-Agent': 'Mozilla/5.0'})
         return df
     except Exception as e:
-        print(f"Error downloading {dataset_id}: {e}")     
+        print(f"Error downloading {dataset_id}: {e}\nURL: {full_url}")     
         return None
 
 if __name__ == "__main__":
