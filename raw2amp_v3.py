@@ -4,8 +4,13 @@ import sys
 import time
 import pandas as pd 
 from pathlib import Path
-import code.process_file as processfile
-import code.utils as utils
+try:
+    import vlfcode.process_file as processfile
+    import vlfcode.utils as utils
+except ModuleNotFoundError:
+    from vlfcode import  process_file as processfile
+    from vlfcode import utils
+
 import argparse
     
 # from code.process_file import process_channels_v2, process_channels
