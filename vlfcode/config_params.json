@@ -34,7 +34,7 @@
 "DataBase":{
     "org":      "vlf",
     "url":      "http://192.168.50.122:8086",
-    "bucket":   "data_fromgen",
+    "bucket":   "VLF_DATA",
     "measurement": "amplitude_raw"
 }
 }

@@ -18,6 +18,21 @@ from collections import deque
 from . import utils
 from . import process_file
 from .sendtodb import DBClient
+import logging
+
+# logs
+logging.basicConfig(
+    filename='logs/watchdog_reception.log',
+    filemode='a', # 'a' appends to the file
+    level=logging.ERROR, # Only log ERROR and CRITICAL messages
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+
+
+
+# define the stations
+STATIONS = ["PIU", "PLO", "AQP"]
+
 
 class FileHandler(FileSystemEventHandler):
     '''
@@ -65,7 +80,7 @@ class FileHandler(FileSystemEventHandler):
         
         if amp_data==None or amp_data=={}:
             processing_ok = False
-            # as observed, can occur that file has been already moved... why ? TODO
+            # as observed, can occurr that file has been already moved... why ? TODO
             if os.path.isfile(filepath):
                 shutil.move(filepath, os.path.join(self.failed_dir, os.path.basename(filepath)))
             return None, None
@@ -96,37 +111,68 @@ class FileHandler(FileSystemEventHandler):
         if not event.is_directory and os.path.exists(event.src_path):
             self.process_and_move(event.src_path)
 
+# def organize
+
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
-        print("Usage: python watcher.py <directory_to_watch> <KEY>")
+        print("Usage: python watcher.py <directory_to_watch> <KEY> <MODE>")
         print("       - directory_to_watch: /arrival/path/")
-        print("       - KEY:  PLO, PIU, TEST, etc...")
+        print("       - KEY: PLO, PIU, TEST, etc...")
+        print("       - MODE: -n for node (station), -c for the centralized server (just move and organize datafiles), -cp centralized processor and organize. Default -n.") 
         sys.exit(1)
 
     path_to_watch = sys.argv[1]
     key           = sys.argv[2]
-    
+    mode = sys.argv[3] if len(sys.argv)>3 else "-n"
     localdbname = f"localdb_{key}.db"
     event_handler = FileHandler(path_to_watch, key, localdbname=localdbname)
     observer = Observer()
     observer.schedule(event_handler, path_to_watch, recursive=False)
+    
+    if mode == "-n":
 
-    # Before the observer starts, lets grab the existing files in the arrival directory
-    files = [os.path.join(path_to_watch, f) for f in os.listdir(path_to_watch) if (key in f and f.endswith(".bin"))]
-    # start the observer, it runs as a thread (kinda paralel with the pending processing)
-    observer.start()
-    # process the existing, so we can avoid the race condition
-    for f in files:
-        event_handler.process_and_move(f )
+        # Before the observer starts, lets grab the existing files in the arrival directory
+        files = [os.path.join(path_to_watch, f) for f in os.listdir(path_to_watch) if (key in f and f.endswith(".bin"))]
+        # start the observer, it runs as a thread (kinda paralel with the pending processing)
+        observer.start()
+        # process the existing, so we can avoid the race condition
+        for f in files:
+            event_handler.process_and_move(f )
 
-    print(f"Watching {path_to_watch}...")
-    # just run til keyboard interrupt
-    # this keeps observer running alongside this main
-    try:
-        while True:
-            time.sleep(0.5)
-    except KeyboardInterrupt:
-        print("KeyboardInterrupt: Stopping watcher")
-        observer.stop()
-    observer.join()
+        print(f"Watching {path_to_watch}...")
+        # just run til keyboard interrupt
+        # this keeps observer running alongside this main
+        try:
+            while True:
+                time.sleep(0.5)
+        except KeyboardInterrupt:
+            print("KeyboardInterrupt: Stopping watcher")
+            observer.stop()
+        observer.join()
+    
+    elif mode == "-c":
+        # TODO
+    
+    elif mode == "-cp":
+        # pass
+        event_handler.processed_dir = os.path.join(arrival_dir, "processed")
+        for root, dirs, files in os.walk(path_to_watch):
+            files = list(map(lambda x: os.path.join(root, x), files))
+            sorted_files = sorted(files, key=lambda x: os.path.getctime(x))
+            for _f in files:
+                bname = os.basename(_f)
+
+                try:
+                    ct, amps = _process_channels(_file)
+                    #print(ct, "::", amps)
+                    amps["DateTime"] = ct
+                    data.append(amps)
+                    count += 1
+                    count_sd += 1
+                except Exception as e:
+                    logging.error(f"Error processing file {_f}: {e}")
+                    continue
+
+    else:
+        raise("Unknown operation mode.")

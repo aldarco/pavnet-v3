@@ -11,14 +11,24 @@ from scipy import signal
 from scipy.fftpack import fft, fftfreq, fftshift
 from scipy.signal import firwin, lfilter
 import time
-import tools       # codigo propio
 import datetime
 from io import StringIO as strio
 import tarfile
 import scipy.integrate as integrate
 import gc
-import fft_pavnet
-import utils
+
+
+try:
+    import vlfcode.tools as tools
+    import vlfcode.fft_pavnet as fft_pavnet
+    import vlfcode.utils as utils
+
+except (ImportError, ModuleNotFoundError):
+    from vlfcode import tools 
+    from vlfcode import fft_pavnet
+    from vlfcode import utils 
+import argparse
+
 gc.collect()
 
 vlf_transmitters = {
