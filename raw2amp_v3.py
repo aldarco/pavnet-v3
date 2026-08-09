@@ -78,13 +78,14 @@ if __name__ == "__main__":
                 count_sd += 1
             except Exception as e:
                 print(f"    !{e} : file {_file} ")
+            
         te= time.perf_counter()-t0
         print(f"   Completed in {te:.4f} s, {count_sd:.2f} files")
 
     df = pd.DataFrame(data )
-    #print()
     df = df.set_index('DateTime')
     df = df.sort_index()
+    
     output_file = f"{destination_dir}/{loc}_{key}_amplitude_{df.index[0].date()}-to-{df.index[-1].date()}.csv"
     df.to_csv(output_file)
     print(f"Data stored in {output_file}")

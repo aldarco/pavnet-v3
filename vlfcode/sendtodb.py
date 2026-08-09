@@ -14,17 +14,20 @@ import sqlite3
 import threading
 import urllib3.exceptions
 import requests.exceptions
+from dotenv import load_dotenv 
+
+load_dotenv("/etc/pavnetvar.env")
 
 
 class DBClient(InfluxDBClient):
     def __init__(self, location_key, localdbname="upload_queue_data.db"):
         # variables on env
-        self.INFLUXDB_URL = os.getenv('INFLUXDB_URL')     #'http://localhost:8086')
-        self.INFLUXDB_TOKEN = os.getenv('INFLUXDB_TOKEN') #
-        self.INFLUXDB_ORG = os.getenv('INFLUXDB_ORG')
-        self.INFLUXDB_BUCKET = os.getenv('INFLUXDB_BUCKET')
-        self.LOC = location_key
-        self.INFLUXDB_MEASUREMENT = f'AMP-{self.LOC}'  # nombre de la medición
+        self.INFLUXDB_URL           = os.getenv('INFLUXDB_URL')     #'http://localhost:8086')
+        self.INFLUXDB_TOKEN         = os.getenv('INFLUXDB_TOKEN') #
+        self.INFLUXDB_ORG           = os.getenv('INFLUXDB_ORG')
+        self.INFLUXDB_BUCKET        = os.getenv('INFLUXDB_BUCKET')
+        self.LOC                    = location_key
+        self.INFLUXDB_MEASUREMENT   = f'AMP-{self.LOC}'  # nombre de la medición
 
         self.table_local = "localbackup"
         print(f'''
@@ -45,6 +48,7 @@ class DBClient(InfluxDBClient):
         
         # Local DB SQLite for backup when conectionis lost
         self.localdb_path = os.path.join(os.path.dirname(__file__),localdbname)
+        print("local db path",self.localdb_path, f"localdbname : {localdbname}",f"localdirname : {os.path.dirname(__file__)}")
         self.init_sqlite()
 
         self._start_retry_thread()
@@ -102,7 +106,7 @@ class DBClient(InfluxDBClient):
             # }
 
         }
-        print(record)
+        #print(record)
         # t0 = time.perf_counter()
         conn = sqlite3.connect(self.localdb_path)
         c_ = conn.cursor()
@@ -146,8 +150,9 @@ class DBClient(InfluxDBClient):
         except (urllib3.exceptions.NewConnectionError,
             urllib3.exceptions.MaxRetryError,
             requests.exceptions.ConnectionError) as e:
-            # cannot connect to influx DB -> sending to sqlite (local)
-            print("+-----> Connection lost, pending")
+            pass
+            # cannot connect to influx DB -> sending to sqlite -(local)
+            #print("+-----> Connection lost, pending")
             # self._send_to_localdb(timestamp, amp_data)
         except Exception as e:
             print(f" -> Unexpected Error in send_to_db: {e}")

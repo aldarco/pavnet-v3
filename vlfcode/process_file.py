@@ -40,6 +40,20 @@ txs_index = {}
 # IF demod
 bb = baseband.baseband(Fs, deltaf, npts, targets=Txs)
 
+
+class processorv2:
+    '''
+    processor for the v2 data files from pavnet
+    this data has Fs=50ksps and 16k pts
+    '''
+    def __init__(self, Fs=50_000, npts=int(2**14)):
+        self.npts = npts
+        self.Fs   = Fs
+    def process(self, filepath):
+        return processv2(filepath, fft_npts=self.npts, Fs=self.Fs)
+
+
+
 for txname in Txs.keys():
     f_ = Txs[txname]
     idx_inf = np.argmin(abs(farr-(f_ - deltaf)))
@@ -66,7 +80,7 @@ def amp_at_fx_localmax(X, X_f, tx_index):
         amps[name] = max(wX)
     return amps
 
-def _process_iq(xi, xq):
+def _process_iq(xi, xq, fft_npts=int(2**14), sampling_freq=50_000):
     xt = xi + 1j*xq
     # print(lenx)
     X = fft_pavnet.fft_overlap(xt, fft_npts=fft_npts, sampling_freq=Fs)
@@ -111,14 +125,14 @@ def process_channels_v2(FILEPATH):
     
     return ct, amps
 
-def processv2(FILEPATH):
+def processv2(FILEPATH, fft_npts, Fs):
     #amp_data = {name:0 for name in Txs.keys()}#pd.DataFrame()
     
     xi, xq, ct = utils.read_datafilev2(FILEPATH) 
     #creationtime = os.path.getctime(FILEPATH) # creationtime based on system 
     #creationtime = os.path.getmtime(FILEPATH) # modificationtime based on system
     # ct = datetime.datetime.fromtimestamp(creationtime) 
-    amps = _process_iq(xi, xq) 
+    amps = _process_iq(xi, xq,fft_npts=fft_npts, sampling_freq=Fs) 
     return ct, amps
 
 if __name__ == "__main__":
