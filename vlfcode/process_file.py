@@ -24,22 +24,27 @@ with open(f'{os.path.dirname(__file__)}/config_params.json', 'r') as f:
     config = json.load(f)
     #print(json.dumps(config, indent=4))
 
-dspconfig = config["DSP"]
-npts = dspconfig["fft_npts"]
-nptsv2 = dspconfig["npts-v2"]
-Fs = dspconfig["sampling_frequency"]
-deltaf = dspconfig["delta_f"]
-Txs = dspconfig["vlf_transmitters"]
+dspconfig   = config["DSP"]
+npts        = dspconfig["fft_npts"]
+nptsv2      = dspconfig["npts-v2"]
+Fs          = dspconfig["sampling_frequency"]
+deltaf      = dspconfig["delta_f"]
+Txs         = dspconfig["vlf_transmitters"]
 backup_path = None #"/data/pavnet/datafiles/"
-ramdisk = "/run/user/1000/temprpdata/"
-SLEEPT = 2 #seconds
-farr = np.arange(npts)*Fs / npts
-rxname = "SI_" # config["vlf_transmitters"]["PLO"]
-txs_index = {}
+ramdisk     = "/run/user/1000/temprpdata/"
+SLEEPT      = 2 #seconds
+farr        = np.arange(npts)*Fs / npts
+rxname      = "SI_" # config["vlf_transmitters"]["PLO"]
+txs_index   = {}
 
 # IF demod
 bb = baseband.baseband(Fs, deltaf, npts, targets=Txs)
 
+for txname in Txs.keys():
+    f_ = Txs[txname]
+    idx_inf = np.argmin(abs(farr-(f_ - deltaf)))
+    idx_sup = np.argmin(abs(farr-(f_ + deltaf)))
+    txs_index[txname] = (idx_inf, idx_sup)
 
 class processorv2:
     '''
@@ -47,18 +52,40 @@ class processorv2:
     this data has Fs=50ksps and 16k pts
     '''
     def __init__(self, Fs=50_000, npts=int(2**14)):
-        self.npts = npts
-        self.Fs   = Fs
+        self.npts      = npts
+        self.Fs        = Fs
+        self.txs_index = {}
+        self.farr      = np.arange(self.npts)*self.Fs / self.npts
+        deltaf         = 100
+        for txname in Txs.keys():
+            f_ = Txs[txname]
+            idx_inf = np.argmin(abs(self.farr-(f_ - deltaf)))
+            idx_sup = np.argmin(abs(self.farr-(f_ + deltaf)))
+            self.txs_index[txname] = (idx_inf, idx_sup)
+    
+    def _process_iq(self, xi, xq, fft_npts=int(2**14), sampling_freq=50_000):
+        xt = xi + 1j*xq
+        # print(lenx)
+        X = fft_pavnet.fft_overlap(xt, fft_npts=fft_npts, sampling_freq=Fs)
+        amps = amp_at_fx_localmax(X, self.farr, self.txs_index)
+        return amps
+
+    def processv2(self, FILEPATH):
+        #amp_data = {name:0 for name in Txs.keys()}#pd.DataFrame()
+        
+        xi, xq, ct = utils.read_datafilev2(FILEPATH) 
+        #creationtime = os.path.getctime(FILEPATH) # creationtime based on system 
+        #creationtime = os.path.getmtime(FILEPATH) # modificationtime based on system
+        # ct = datetime.datetime.fromtimestamp(creationtime) 
+        amps = self._process_iq(xi, xq,fft_npts=self.npts, sampling_freq=self.Fs)
+        return ct, amps
+
     def process(self, filepath):
-        return processv2(filepath, fft_npts=self.npts, Fs=self.Fs)
+        return self.processv2(filepath, )
 
 
 
-for txname in Txs.keys():
-    f_ = Txs[txname]
-    idx_inf = np.argmin(abs(farr-(f_ - deltaf)))
-    idx_sup = np.argmin(abs(farr-(f_ + deltaf)))
-    txs_index[txname] = (idx_inf, idx_sup)
+
 
 def amp_at_fx_integral(X, X_f, tx_index):
     amps = {}
@@ -74,13 +101,14 @@ def amp_at_fx_localmax(X, X_f, tx_index):
     amps = {}
     for name in tx_index.keys():
         inf, sup = tx_index[name]
+        # print(len(X),inf, sup)
         wX = X[inf : sup+1]
         # wf = X_f[inf : sup+1]
         # df = wf[1]-wf[0]
         amps[name] = max(wX)
     return amps
 
-def _process_iq(xi, xq, fft_npts=int(2**14), sampling_freq=50_000):
+def _process_iq(xi, xq, fft_npts=int(2**14), sampling_freq=50_000, txs_index=txs_index):
     xt = xi + 1j*xq
     # print(lenx)
     X = fft_pavnet.fft_overlap(xt, fft_npts=fft_npts, sampling_freq=Fs)
@@ -125,21 +153,22 @@ def process_channels_v2(FILEPATH):
     
     return ct, amps
 
-def processv2(FILEPATH, fft_npts, Fs):
+def processv2(FILEPATH, fft_npts, Fs, ):
     #amp_data = {name:0 for name in Txs.keys()}#pd.DataFrame()
     
     xi, xq, ct = utils.read_datafilev2(FILEPATH) 
     #creationtime = os.path.getctime(FILEPATH) # creationtime based on system 
     #creationtime = os.path.getmtime(FILEPATH) # modificationtime based on system
     # ct = datetime.datetime.fromtimestamp(creationtime) 
-    amps = _process_iq(xi, xq,fft_npts=fft_npts, sampling_freq=Fs) 
+    amps = _process_iq(xi, xq,fft_npts=fft_npts, sampling_freq=Fs )
     return ct, amps
 
 if __name__ == "__main__":
     try: 
         FILEPATH = sys.argv[1]
         #ct, amp_data = process(FILEPATH)
-        ct, amp_data = process_channels(FILEPATH)
+        pv2 = processorv2(Fs=50_000, npts=int(2**12))
+        ct, amp_data = pv2.process(FILEPATH)
         time1 = time.perf_counter()
         print(ct)#, end=" :: ")
         #print(amp_data)

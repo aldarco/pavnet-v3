@@ -49,7 +49,7 @@ class FileHandler(FileSystemEventHandler):
     Arrival dir is the path where datafiles arrive from the RedPitaya.
     Inside this Arrival dir, the processed and failed dir are created.
     '''
-    def __init__(self, arrival_dir, key, localdbname="localdbname.db", processed_dir=None, failed_dir=None, datafmt=".bin"):
+    def __init__(self, arrival_dir, key, localdbname="localdbname.db", processed_dir=None, failed_dir=None, datafmt=".bin", loc=None):
         # arrival_dir: path where datafiles arrive from RP
         # subfolders processed and failed are created inside this path
         self.arrival_dir        = arrival_dir
@@ -57,23 +57,24 @@ class FileHandler(FileSystemEventHandler):
         #self.processed_dir      = os.path.join(arrival_dir, "processed")    if not processed_dir    else processed_dir
         self.processed_dir      = os.path.join(arrival_dir, "processed")    if not processed_dir    else processed_dir
         self.failed_dir         = os.path.join(arrival_dir, "failed")       if not processed_dir       else os.path.join(processed_dir, "failed")
-        self.db_client          = DBClient(key, localdbname) # integrates remote and local (for unloaded data)
+        
         self.datafmt            = datafmt
         self.latest_processed   = deque([],5)
-        
-        self.counter = 0
-
+        self.counter            = 0
+        self.loc                = key if not loc else loc
+        self.db_client          = DBClient(self.loc, localdbname) # integrates remote and local (for unloaded data)
         os.makedirs(self.failed_dir, exist_ok=True)
         os.makedirs(self.processed_dir, exist_ok=True)
         # define the format of datafiles
         if  self.datafmt == ".bin":
             self.processf = process_file.process_channels
         elif self.datafmt==".tar.gz":
-            self.v2p = process_file.processorv2()
+            self.v2p = process_file.processorv2(npts=4096)
             self.processf = self.v2p.process
         else:
             raise("Unknown data format.")
             sys.exit(1)
+        self.nfiles_pending = np.inf
 
     def process_and_move(self, filepath):
         '''
@@ -91,6 +92,7 @@ class FileHandler(FileSystemEventHandler):
         time0 = time.perf_counter()
 
         try:
+        #if True:
             #ct, amp_data = process_file.process_channels(filepath) # improved version
             ct, amp_data = self.processf(filepath)
             time1 = time.perf_counter()
@@ -105,16 +107,18 @@ class FileHandler(FileSystemEventHandler):
             processing_ok = False
             # as observed, can occurr that file has been already moved... why ? TODO
             #if os.path.isfile(filepath):
+            print(f"ct none... trying to move")
             shutil.move(filepath, os.path.join(self.failed_dir, os.path.basename(filepath)))
             #self.move_by_date(filepath,  ct, self.failed_dir)
             return None, None
         # so far this should be ok... but there's always a worst case.. idk by the time
         # let's suppose it will run ok
         if self.counter%100==0: # print every 10
-            print(f"Processing {os.path.basename(filepath)}", end="::")
-            for k, v in amp_data.items():
-                print(f"{k}={v:.4f}", end="\t")
-            print(f"_dt={time1-time0:.4f}")
+            # print(f"Processing {os.path.basename(filepath)}", end="::")
+            # for k, v in amp_data.items():
+            #     print(f"{k}={v:.4f}", end="\t")
+            # print(f"_dt={time1-time0:.4f}")
+            print(f" Processing Pending {self.counter / self.nfiles_pending * 100 :3.2f} %", end="\r")
         self.counter += 1
         processing_ok = True
   
@@ -158,7 +162,7 @@ class FileHandler(FileSystemEventHandler):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Watcher for data files. Monitors a directory and processes files with a given key.",
-        epilog="Example: python watcher.py /arrival/path PLO -m -n --processed-dir /success --failed-dir /failed"
+        epilog="Example: python watcher.py /arrival/path PLO -m -n --processed-dir /success --failed-dir /failed --datafmt '.bin' --loc 'PIU'"
     )
     parser.add_argument(
         "directory_to_watch",
@@ -193,9 +197,15 @@ if __name__ == "__main__":
         default=".bin",
         help="Format of data files: .bin or .tar.gz"
     )
+    parser.add_argument(
+        "--loc",
+        dest="loc",
+        choices=["PLO", "PIU", "SBY"],
+        default="",
+        help="Small name of the receiver's location: PIU, PLO or SBY/AQP"
+    )
 
     args            = parser.parse_args()
-
     path_to_watch   = args.directory_to_watch
     key             = args.key
     mode            = args.mode
@@ -204,8 +214,8 @@ if __name__ == "__main__":
     datafmt         = args.datafmt
 
     # Validar que ambos directorios se proporcionen juntos o ninguno 
-    if (args.processed_path is None) != (args.failed_path is None):
-        parser.error("Both --processed-dir and --failed-dir must be provided together, or neither.")
+    if (args.processed_path is None):
+        parser.error(" --processed-dir must be provided")
 
     # Convertir a Path si existen, de lo contrario None
     processed_path = Path(args.processed_path) if args.processed_path else None
@@ -228,7 +238,8 @@ if __name__ == "__main__":
 
         # Before the observer starts, lets grab the existing files in the arrival directory
         files = [os.path.join(r, _f) for r,d, f in os.walk(path_to_watch) for _f in f if (key in _f and _f.endswith(datafmt))]
-        print(f"found {len(files)} pending")
+        event_handler.nfiles_pending = len(files)
+        print(f"found {event_handler.nfiles_pending} pending")
         # start the observer, it runs as a thread (kinda paralel with the pending processing)
         observer.start()
         # process the existing, so we can avoid the race condition

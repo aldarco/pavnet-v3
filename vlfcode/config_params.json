@@ -2,7 +2,7 @@
 
 "DSP":{
     "sampling_frequency":100e3,
-    "fft_npts":8192,
+    "fft_npts":16384,
     "npts-v2":8192,
     "delta_f":300,
     "method": "overlap",

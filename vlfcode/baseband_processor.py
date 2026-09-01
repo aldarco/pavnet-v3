@@ -22,6 +22,8 @@ class baseband:
         self.cutoff = cutoff
         self.num_taps = 301
         self.coefs = firwin(self.num_taps, cutoff, fs=Fs, pass_zero='lowpass') #self.coefs_filter(cutoff, Fs, order)
+        self.b = firwin(self.num_taps, cutoff, fs=Fs, pass_zero='lowpass')
+        self.a = [1.0]
         self._t = np.arange(self.npts) / self.Fs
         self.Fc = Fs/2
         self.targets = targets
@@ -69,7 +71,7 @@ class baseband:
         return butter(order, normal_cutoff, btype='low')
     
     def lowpass_filter(self, sig):
-        return filtfilt(*self.coefs, sig)
+        return filtfilt(self.b, self.a, sig)
 
     def ftx_to_baseband(self, xi, xq, f_target):
         '''
