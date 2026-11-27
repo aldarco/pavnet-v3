@@ -115,8 +115,8 @@ class FileHandler(FileSystemEventHandler):
         # let's suppose it will run ok
         if self.counter%100==0: # print every 10
             # print(f"Processing {os.path.basename(filepath)}", end="::")
-            # for k, v in amp_data.items():
-            #     print(f"{k}={v:.4f}", end="\t")
+            for k, v in amp_data.items():
+                print(f"{k}={v:.4f}", end="\t")
             # print(f"_dt={time1-time0:.4f}")
             print(f" Processing Pending {self.counter / self.nfiles_pending * 100 :3.2f} %", end="\r")
         self.counter += 1
@@ -126,6 +126,7 @@ class FileHandler(FileSystemEventHandler):
         self.move_by_date(filepath, ct, self.processed_dir)
         self.latest_processed.append(filepath)
         # send to DB
+        
         self.db_client.send_to_db(ct, amp_data)
 
         return ct, amp_data
@@ -212,6 +213,7 @@ if __name__ == "__main__":
     failed_dir      = args.failed_path
     processed_dir   = args.processed_path
     datafmt         = args.datafmt
+    loc             = args.loc
 
     # Validar que ambos directorios se proporcionen juntos o ninguno 
     if (args.processed_path is None):
@@ -244,7 +246,8 @@ if __name__ == "__main__":
         observer.start()
         # process the existing, so we can avoid the race condition
         for f in files:
-            event_handler.process_and_move(f )
+            c,a = event_handler.process_and_move(f )
+            
 
         print(f"Watching {path_to_watch}...")
         # just run til keyboard interrupt
