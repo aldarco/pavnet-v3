@@ -158,7 +158,7 @@ class FileHandler(FileSystemEventHandler):
     def process_from_sftp():
         pass
 
-
+	#def process_onefile(self, ):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
@@ -205,7 +205,14 @@ if __name__ == "__main__":
         default="",
         help="Small name of the receiver's location: PIU, PLO or SBY/AQP"
     )
-
+    parser.add_argument(
+        "--watchdog",
+        #dest="single",
+		action=argparse.BooleanOptionalAction,
+        #choices=[True, False],
+        default=True,
+        help="To process single file using the pipeline. It's nos a watchdog actually, just a single file processor."
+     )
     args            = parser.parse_args()
     path_to_watch   = args.directory_to_watch
     key             = args.key
@@ -214,6 +221,7 @@ if __name__ == "__main__":
     processed_dir   = args.processed_path
     datafmt         = args.datafmt
     loc             = args.loc
+    graball	        = args.watchdog
 
     # Validar que ambos directorios se proporcionen juntos o ninguno 
     if (args.processed_path is None):
@@ -236,7 +244,7 @@ if __name__ == "__main__":
     observer.schedule(event_handler, path_to_watch, recursive=False)
 
     
-    if True : #mode == "-n":
+    if graball : #mode == "-n":
 
         # Before the observer starts, lets grab the existing files in the arrival directory
         files = [os.path.join(r, _f) for r,d, f in os.walk(path_to_watch) for _f in f if (key in _f and _f.endswith(datafmt))]
@@ -280,6 +288,11 @@ if __name__ == "__main__":
                 except Exception as e:
                     logging.error(f"Error processing file {_f}: {e}")
                     continue
+
+    # mode to process a single file
+    elif graball==False: 
+        f = path_to_watch # in this mode, path to watch is not a path actually but a file path
+        event_handler.process_and_move(f)
 
     else:
         raise("Unknown operation mode.")

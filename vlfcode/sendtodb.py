@@ -137,7 +137,18 @@ class DBClient(InfluxDBClient):
         - amp_data : (Dict) amplitudes of transmitters {"Tx_A":amp_A, ...}
         - metadata : Wether to save metadata
         '''
-        record_id = self._send_to_localdb(timestamp, amp_data, sent=0)
+        niter = 0 # attempt number
+        niter_max = 5
+        saved_local = False
+        while niter < niter_max:
+            try:
+                record_id = self._send_to_localdb(timestamp, amp_data, sent=0)
+                saved_local = True
+                break
+            except Exception as e:
+                print(f"{e} Retrying...")
+                niter += 1
+
 
         # try to send to remote
         try:
